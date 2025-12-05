@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<AnchorPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.university.portal.studentportal.controllers.StudentDashboardController">
+    <children>
+        <VBox alignment="CENTER" spacing="10" AnchorPane.topAnchor="0" AnchorPane.bottomAnchor="0"
+              AnchorPane.leftAnchor="0" AnchorPane.rightAnchor="0">
+            <Label fx:id="lblWelcome" text="Student Dashboard (placeholder)" style="-fx-font-size:18px;"/>
+        </VBox>
+    </children>
+</AnchorPane>

@@ -1,13 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+
 <AnchorPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.university.portal.studentportal.controllers.AdminDashboardController">
     <children>
-        <VBox alignment="CENTER" spacing="10" AnchorPane.topAnchor="0" AnchorPane.bottomAnchor="0"
+        <VBox alignment="CENTER" spacing="12.0" AnchorPane.topAnchor="0" AnchorPane.bottomAnchor="0"
               AnchorPane.leftAnchor="0" AnchorPane.rightAnchor="0">
-            <!-- Add fx:id="lblWelcome" to your existing Label -->
-            <Label fx:id="lblWelcome" text="Admin Dashboard (placeholder)" style="-fx-font-size:18px;"/>
-            <Button text="Manage Students (placeholder)" />
+            <padding>
+                <Insets top="20" right="20" bottom="20" left="20"/>
+            </padding>
+
+            <Label text="Admin Dashboard" style="-fx-font-size: 22px; -fx-font-weight: bold;" />
+
+            <Button text="Manage Students" fx:id="btnManageStudents" onAction="#openManageStudents" prefWidth="200"/>
+            <Button text="Manage Courses" fx:id="btnManageCourses" onAction="#openManageCourses" prefWidth="200"/>
+            <Button text="Settings" fx:id="btnSettings" onAction="#openSettings" prefWidth="200"/>
+            <Button text="Logout" fx:id="btnLogout" onAction="#logout" prefWidth="200"/>
         </VBox>
     </children>
 </AnchorPane>

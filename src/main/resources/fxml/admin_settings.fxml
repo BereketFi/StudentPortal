@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.university.portal.studentportal.controllers.AdminSettingsController"
+      spacing="12" alignment="TOP_CENTER" style="-fx-padding: 15;">
+    <Label text="Admin Settings" style="-fx-font-size:18px; -fx-font-weight:bold;"/>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label text="Student registration enabled:"/>
+        <CheckBox fx:id="cbRegistrationEnabled"/>
+    </HBox>
+
+    <HBox spacing="10" alignment="CENTER">
+        <Button text="Save" onAction="#handleSave"/>
+        <Button text="Back" onAction="#handleBack"/>
+    </HBox>
+
+    <Label fx:id="lblMessage" textFill="green"/>
+</VBox>

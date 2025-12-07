@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.university.portal.studentportal.controllers.StudentRegistrationController"
+      spacing="10" alignment="TOP_CENTER" style="-fx-padding: 15;">
+
+    <Label text="Student Registration" style="-fx-font-size:18px; -fx-font-weight:bold;" />
+
+    <GridPane hgap="10" vgap="10">
+        <columnConstraints>
+            <ColumnConstraints percentWidth="30"/>
+            <ColumnConstraints percentWidth="70"/>
+        </columnConstraints>
+
+        <Label text="Full Name:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+        <TextField fx:id="txtFullName" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+        <Label text="Email:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+        <TextField fx:id="txtEmail" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+        <Label text="Department:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+        <TextField fx:id="txtDepartment" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+        <Label text="Phone:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+        <TextField fx:id="txtPhone" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+        <Label text="Year:" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+        <TextField fx:id="txtYear" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+        <Label text="Address:" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+        <TextArea fx:id="txtAddress" GridPane.rowIndex="5" GridPane.columnIndex="1" prefRowCount="3"/>
+    </GridPane>
+
+    <HBox spacing="10" alignment="CENTER">
+        <Button text="Save" onAction="#handleSave"/>
+        <Button text="Cancel" onAction="#handleCancel"/>
+    </HBox>
+
+    <Label fx:id="lblMessage" textFill="red"/>
+</VBox>

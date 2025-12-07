@@ -163,4 +163,55 @@ public class StudentDAO {
             try { if (conn != null) conn.setAutoCommit(true); } catch (SQLException e) { e.printStackTrace(); }
         }
     }
+    /**
+     * Find a student profile by user_id.
+     * Returns Student or null if not found.
+     */
+    public Student getStudentByUserId(int userId) {
+        String sql = "SELECT student_id, user_id, full_name, email, phone, address, department, year FROM students WHERE user_id = ? LIMIT 1";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new Student(
+                            rs.getInt("student_id"),
+                            rs.getInt("user_id"),
+                            rs.getString("full_name"),
+                            rs.getString("email"),
+                            rs.getString("phone"),
+                            rs.getString("address"),
+                            rs.getString("department"),
+                            rs.getObject("year") == null ? null : rs.getInt("year")
+                    );
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    /**
+     * Create a student profile for an existing user (user_id must exist).
+     */
+    public boolean createStudentForUser(int userId, Student student) {
+        String sql = "INSERT INTO students (user_id, full_name, email, phone, address, department, year) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, student.getFullName());
+            ps.setString(3, student.getEmail());
+            ps.setString(4, student.getPhone());
+            ps.setString(5, student.getAddress());
+            ps.setString(6, student.getDepartment());
+            if (student.getYear() == null) ps.setNull(7, java.sql.Types.INTEGER); else ps.setInt(7, student.getYear());
+            int affected = ps.executeUpdate();
+            return affected > 0;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
 }

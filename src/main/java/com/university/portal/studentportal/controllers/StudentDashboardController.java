@@ -1,36 +1,43 @@
 package com.university.portal.studentportal.controllers;
 
+import com.university.portal.studentportal.database.SettingsDAO;
 import com.university.portal.studentportal.utils.SceneSwitcher;
-import com.university.portal.studentportal.utils.SessionManager;
 import javafx.fxml.FXML;
-import javafx.scene.control.Label;
+import javafx.scene.control.Button;
+import javafx.scene.control.ListView;
 import javafx.stage.Stage;
 
 public class StudentDashboardController {
 
-    @FXML
-    private Label lblWelcome;
+    @FXML private ListView<String> coursesList;
+    @FXML private ListView<String> announcementsList;
+    @FXML private Button btnRegister;
+
+    private final SettingsDAO settingsDAO = new SettingsDAO();
 
     @FXML
     public void initialize() {
-        var user = SessionManager.getCurrentUser();
-        if (user != null) {
-            lblWelcome.setText("Welcome, " + user.getUsername());
-        } else {
-            lblWelcome.setText("Welcome, Student");
+        // existing sample items...
+        coursesList.getItems().addAll("Computer Networks", "Database Systems");
+        announcementsList.getItems().addAll("Midterm exam next week");
+
+        // toggle register visibility based on system setting
+        boolean enabled = settingsDAO.isEnabled("student_registration_enabled");
+        if (btnRegister != null) {
+            btnRegister.setVisible(enabled);
+            btnRegister.setManaged(enabled);
         }
     }
 
     @FXML
-    private void openProfile() {
-        Stage stage = (Stage) lblWelcome.getScene().getWindow();
-        SceneSwitcher.switchTo(stage, "/fxml/student_profile.fxml", "Profile");
+    private void openRegistration() {
+        Stage stage = (Stage) btnRegister.getScene().getWindow();
+        SceneSwitcher.switchTo(stage, "/fxml/student_registration.fxml", "Student Registration");
     }
 
     @FXML
     private void logout() {
-        SessionManager.clear();
-        Stage stage = (Stage) lblWelcome.getScene().getWindow();
+        Stage stage = (Stage) coursesList.getScene().getWindow();
         SceneSwitcher.switchTo(stage, "/fxml/login.fxml", "Login");
     }
 }

@@ -69,13 +69,21 @@ public class AdminManageStudentsController {
             return;
         }
 
+        // Ask first confirmation to delete student
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
         confirm.setTitle("Confirm Delete");
-        confirm.setContentText("Delete student " + selected.getFullName() + " (this will remove profile; you may also delete the linked user). Continue?");
-        Optional<ButtonType> opt = confirm.showAndWait();
-        if (opt.isEmpty() || opt.get() != ButtonType.OK) return;
+        confirm.setHeaderText("Delete student: " + selected.getFullName());
+        confirm.setContentText("Choose an option:");
+        ButtonType btnDeleteOnly = new ButtonType("Delete Profile Only");
+        ButtonType btnDeleteUser = new ButtonType("Delete Profile and User");
+        ButtonType btnCancel = ButtonType.CANCEL;
+        confirm.getButtonTypes().setAll(btnDeleteOnly, btnDeleteUser, btnCancel);
 
-        boolean success = studentDAO.deleteStudent(selected.getStudentId(), true);
+        var opt = confirm.showAndWait();
+        if (opt.isEmpty() || opt.get() == btnCancel) return;
+
+        boolean deleteUser = (opt.get() == btnDeleteUser);
+        boolean success = studentDAO.deleteStudent(selected.getStudentId(), deleteUser);
         if (success) {
             showAlert("Deleted", "Student deleted successfully.");
             loadStudents();

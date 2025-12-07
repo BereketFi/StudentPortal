@@ -6,6 +6,16 @@
         <VBox alignment="CENTER" spacing="10" AnchorPane.topAnchor="0" AnchorPane.bottomAnchor="0"
               AnchorPane.leftAnchor="0" AnchorPane.rightAnchor="0">
             <Label fx:id="lblWelcome" text="Student Dashboard (placeholder)" style="-fx-font-size:18px;"/>
+
+            <Label text="Your Courses:"/>
+            <ListView fx:id="coursesList" prefWidth="300" prefHeight="150"/>
+
+            <Label text="Announcements:"/>
+            <ListView fx:id="announcementsList" prefWidth="300" prefHeight="150"/>
+
+            <Button fx:id="btnRegister" text="Register" onAction="#openRegistration" visible="false"/>
+
+            <Button text="Logout" onAction="#logout"/>
         </VBox>
     </children>
 </AnchorPane>

@@ -4,6 +4,9 @@ import com.university.portal.studentportal.database.StudentDAO;
 import com.university.portal.studentportal.database.UserDAO;
 import com.university.portal.studentportal.models.Student;
 import com.university.portal.studentportal.utils.SceneSwitcher;
+import com.university.portal.studentportal.utils.ValidationUtil;
+import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.stage.Stage;
@@ -20,28 +23,24 @@ public class AddEditStudentController {
     @FXML private TextArea txtAddress;
     @FXML private Label lblMessage;
 
+    @FXML private Button btnSave;               // <- new fx:id in FXML
+    @FXML private ProgressIndicator progressSave; // <- new fx:id in FXML
+
     private final StudentDAO studentDAO = new StudentDAO();
     private final UserDAO userDAO = new UserDAO();
 
-    // Simple static holder for passing a student to edit (not thread-safe; OK for single-user desktop app)
     private static Student editingStudent = null;
 
-    public static void setEditingStudent(Student s) {
-        editingStudent = s;
-    }
+    public static void setEditingStudent(Student s) { editingStudent = s; }
 
     @FXML
     public void initialize() {
         lblMessage.setText("");
         lblMessage.setStyle("-fx-text-fill: red;");
-
         if (editingStudent != null) {
-            // Populate fields for editing. Username/password are not editable here (skip user update).
-            // If you want to display the username, implement a method in UserDAO to fetch username by userId.
             txtUsername.setText("");
             txtUsername.setDisable(true);
             txtPassword.setDisable(true);
-
             txtFullName.setText(nullSafe(editingStudent.getFullName()));
             txtEmail.setText(nullSafe(editingStudent.getEmail()));
             txtDepartment.setText(nullSafe(editingStudent.getDepartment()));
@@ -49,7 +48,6 @@ public class AddEditStudentController {
             txtYear.setText(editingStudent.getYear() == null ? "" : editingStudent.getYear().toString());
             txtAddress.setText(nullSafe(editingStudent.getAddress()));
         } else {
-            // New record
             txtUsername.setDisable(false);
             txtPassword.setDisable(false);
             txtUsername.setText("");
@@ -61,29 +59,48 @@ public class AddEditStudentController {
             txtYear.setText("");
             txtAddress.setText("");
         }
+
+        // ensure progress is hidden initially
+        if (progressSave != null) {
+            progressSave.setVisible(false);
+            progressSave.setManaged(false);
+        }
     }
 
     @FXML
     private void handleSave() {
-        // Reset message
         lblMessage.setText("");
         lblMessage.setStyle("-fx-text-fill: red;");
 
-        // Basic validation
         String fullName = safeTrim(txtFullName.getText());
         String email = safeTrim(txtEmail.getText());
+        String phone = safeTrim(txtPhone.getText());
+        String yearText = safeTrim(txtYear.getText());
+
         if (fullName == null || fullName.isBlank()) {
             lblMessage.setText("Full name is required.");
             return;
         }
+        if (email != null && !email.isBlank() && !ValidationUtil.isEmail(email)) {
+            lblMessage.setText("Email format is invalid.");
+            return;
+        }
+        if (phone != null && !phone.isBlank() && !ValidationUtil.isPhone(phone)) {
+            lblMessage.setText("Phone format is invalid.");
+            return;
+        }
+        if (yearText != null && !yearText.isBlank() && !ValidationUtil.isInteger(yearText)) {
+            lblMessage.setText("Year must be a number.");
+            return;
+        }
 
         if (editingStudent == null) {
-            // Adding new student: username & password required
+            // New student - username & password required
             String username = safeTrim(txtUsername.getText());
-            String password = txtPassword.getText(); // allow spaces in password if desired
+            String password = txtPassword.getText();
 
             if (username == null || username.isBlank() || password == null || password.isBlank()) {
-                lblMessage.setText("Username and password are required for new student.");
+                lblMessage.setText("Username and password are required.");
                 return;
             }
 
@@ -99,54 +116,29 @@ public class AddEditStudentController {
                 return;
             }
 
+            // Prepare Student
             Student s = new Student();
             s.setFullName(fullName);
             s.setEmail(email);
             s.setDepartment(safeTrim(txtDepartment.getText()));
-            s.setPhone(safeTrim(txtPhone.getText()));
+            s.setPhone(phone);
             s.setAddress(safeTrim(txtAddress.getText()));
-            try {
-                s.setYear(txtYear.getText() == null || txtYear.getText().isBlank() ? null : Integer.parseInt(txtYear.getText().trim()));
-            } catch (NumberFormatException e) {
-                lblMessage.setText("Year must be a number.");
-                return;
-            }
+            s.setYear(yearText == null || yearText.isBlank() ? null : Integer.parseInt(yearText));
 
-            boolean ok = studentDAO.addStudentWithUser(username, password, s);
-            if (ok) {
-                lblMessage.setStyle("-fx-text-fill: green;");
-                lblMessage.setText("Student added successfully.");
-                // Clear static holder and go back to manage students
-                editingStudent = null;
-                Stage stage = (Stage) txtFullName.getScene().getWindow();
-                SceneSwitcher.switchTo(stage, "/fxml/admin_manage_students.fxml", "Manage Students");
-            } else {
-                lblMessage.setText("Failed to add student. Check logs.");
-            }
+            // Run DB operation in background
+            runBackgroundSave(() -> studentDAO.addStudentWithUser(username, password, s),
+                    "Student added successfully.", "Failed to add student. Check logs.");
         } else {
-            // Editing existing student's profile
+            // Update existing student (profile only)
             editingStudent.setFullName(fullName);
             editingStudent.setEmail(email);
             editingStudent.setDepartment(safeTrim(txtDepartment.getText()));
-            editingStudent.setPhone(safeTrim(txtPhone.getText()));
+            editingStudent.setPhone(phone);
             editingStudent.setAddress(safeTrim(txtAddress.getText()));
-            try {
-                editingStudent.setYear(txtYear.getText() == null || txtYear.getText().isBlank() ? null : Integer.parseInt(txtYear.getText().trim()));
-            } catch (NumberFormatException e) {
-                lblMessage.setText("Year must be a number.");
-                return;
-            }
+            editingStudent.setYear(yearText == null || yearText.isBlank() ? null : Integer.parseInt(yearText));
 
-            boolean ok = studentDAO.updateStudentProfile(editingStudent);
-            if (ok) {
-                lblMessage.setStyle("-fx-text-fill: green;");
-                lblMessage.setText("Student updated successfully.");
-                editingStudent = null;
-                Stage stage = (Stage) txtFullName.getScene().getWindow();
-                SceneSwitcher.switchTo(stage, "/fxml/admin_manage_students.fxml", "Manage Students");
-            } else {
-                lblMessage.setText("Failed to update student. Check logs.");
-            }
+            runBackgroundSave(() -> studentDAO.updateStudentProfile(editingStudent),
+                    "Student updated successfully.", "Failed to update student. Check logs.");
         }
     }
 
@@ -157,12 +149,59 @@ public class AddEditStudentController {
         SceneSwitcher.switchTo(stage, "/fxml/admin_manage_students.fxml", "Manage Students");
     }
 
-    // Utility helpers
-    private static String nullSafe(String s) {
-        return s == null ? "" : s;
+    // Background save runner: executes supplier in background and updates UI
+    private void runBackgroundSave(DBTask task, String successMsg, String failureMsg) {
+        // disable UI
+        if (btnSave != null) btnSave.setDisable(true);
+        if (progressSave != null) { progressSave.setVisible(true); progressSave.setManaged(true); }
+
+        Task<Boolean> background = new Task<>() {
+            @Override
+            protected Boolean call() {
+                try {
+                    return task.run();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    return false;
+                }
+            }
+        };
+
+        background.setOnSucceeded(evt -> {
+            boolean ok = background.getValue();
+            if (ok) {
+                lblMessage.setStyle("-fx-text-fill: green;");
+                lblMessage.setText(successMsg);
+                // Navigate back after a tiny delay to let user see message (optional)
+                Platform.runLater(() -> {
+                    editingStudent = null;
+                    Stage stage = (Stage) txtFullName.getScene().getWindow();
+                    SceneSwitcher.switchTo(stage, "/fxml/admin_manage_students.fxml", "Manage Students");
+                });
+            } else {
+                lblMessage.setStyle("-fx-text-fill: red;");
+                lblMessage.setText(failureMsg);
+            }
+            // re-enable UI
+            if (btnSave != null) btnSave.setDisable(false);
+            if (progressSave != null) { progressSave.setVisible(false); progressSave.setManaged(false); }
+        });
+
+        background.setOnFailed(evt -> {
+            lblMessage.setStyle("-fx-text-fill: red;");
+            lblMessage.setText("Unexpected error. See logs.");
+            if (btnSave != null) btnSave.setDisable(false);
+            if (progressSave != null) { progressSave.setVisible(false); progressSave.setManaged(false); }
+        });
+
+        new Thread(background).start();
     }
 
-    private static String safeTrim(String s) {
-        return s == null ? null : s.trim();
-    }
+    // Functional interface to pass DAO operations
+    @FunctionalInterface
+    private interface DBTask { boolean run() throws Exception; }
+
+    // Helpers
+    private static String nullSafe(String s) { return s == null ? "" : s; }
+    private static String safeTrim(String s) { return s == null ? null : s.trim(); }
 }

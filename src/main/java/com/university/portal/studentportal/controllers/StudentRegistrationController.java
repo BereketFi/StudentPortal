@@ -5,6 +5,9 @@ import com.university.portal.studentportal.database.StudentDAO;
 import com.university.portal.studentportal.models.Student;
 import com.university.portal.studentportal.utils.SceneSwitcher;
 import com.university.portal.studentportal.utils.SessionManager;
+import com.university.portal.studentportal.utils.ValidationUtil;
+import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.stage.Stage;
@@ -19,6 +22,9 @@ public class StudentRegistrationController {
     @FXML private TextArea txtAddress;
     @FXML private Label lblMessage;
 
+    @FXML private Button btnSave;               // ensure fx:id present in FXML
+    @FXML private ProgressIndicator progressSave; // ensure fx:id present in FXML
+
     private final SettingsDAO settingsDAO = new SettingsDAO();
     private final StudentDAO studentDAO = new StudentDAO();
 
@@ -28,6 +34,14 @@ public class StudentRegistrationController {
     @FXML
     public void initialize() {
         lblMessage.setText("");
+        lblMessage.setStyle("-fx-text-fill: red;");
+
+        // ensure progress indicator is hidden initially
+        if (progressSave != null) {
+            progressSave.setVisible(false);
+            progressSave.setManaged(false);
+        }
+
         // 1) Check feature flag (defensive)
         boolean enabled = settingsDAO.isEnabled("student_registration_enabled");
         if (!enabled) {
@@ -40,7 +54,6 @@ public class StudentRegistrationController {
         var user = SessionManager.getCurrentUser();
         if (user == null) {
             // Not logged in -- go to login
-            // (This shouldn't normally happen because Student Dashboard only shows Register when logged in)
             Stage stage = getStage();
             if (stage != null) SceneSwitcher.switchTo(stage, "/fxml/login.fxml", "Login");
             return;
@@ -79,75 +92,112 @@ public class StudentRegistrationController {
         lblMessage.setText("");
         lblMessage.setStyle("-fx-text-fill: red;");
 
-        // validation
         String fullName = safeTrim(txtFullName.getText());
+        String email = safeTrim(txtEmail.getText());
+        String phone = safeTrim(txtPhone.getText());
+        String yearText = safeTrim(txtYear.getText());
+
         if (fullName == null || fullName.isBlank()) {
             lblMessage.setText("Full name is required.");
             return;
         }
-        String email = safeTrim(txtEmail.getText());
-        // optional: add email format validation
-
-        Integer year = null;
-        String yearText = safeTrim(txtYear.getText());
-        if (yearText != null && !yearText.isEmpty()) {
-            try {
-                year = Integer.parseInt(yearText);
-            } catch (NumberFormatException ex) {
-                lblMessage.setText("Year must be a number.");
-                return;
-            }
+        if (email != null && !email.isBlank() && !ValidationUtil.isEmail(email)) {
+            lblMessage.setText("Email format is invalid.");
+            return;
+        }
+        if (phone != null && !phone.isBlank() && !ValidationUtil.isPhone(phone)) {
+            lblMessage.setText("Phone format is invalid.");
+            return;
+        }
+        if (yearText != null && !yearText.isBlank() && !ValidationUtil.isInteger(yearText)) {
+            lblMessage.setText("Year must be a number.");
+            return;
         }
 
-        // create or update Student object
-        if (currentProfile == null) {
-            // create new
-            Student s = new Student();
-            s.setFullName(fullName);
-            s.setEmail(email);
-            s.setDepartment(safeTrim(txtDepartment.getText()));
-            s.setPhone(safeTrim(txtPhone.getText()));
-            s.setAddress(safeTrim(txtAddress.getText()));
-            s.setYear(year);
+        // Prepare Student object
+        Student s = new Student();
+        s.setFullName(fullName);
+        s.setEmail(email);
+        s.setDepartment(safeTrim(txtDepartment.getText()));
+        s.setPhone(phone);
+        s.setAddress(safeTrim(txtAddress.getText()));
+        s.setYear(yearText == null || yearText.isBlank() ? null : Integer.parseInt(yearText));
 
-            // user must be logged in
+        // determine if create or update
+        if (currentProfile == null) {
             var user = SessionManager.getCurrentUser();
             if (user == null) {
-                lblMessage.setText("User session expired. Please login again.");
+                lblMessage.setText("Session expired. Please login again.");
                 return;
             }
-
-            boolean ok = studentDAO.createStudentForUser(user.getUserId(), s);
-            if (ok) {
-                lblMessage.setStyle("-fx-text-fill: green;");
-                lblMessage.setText("Registration saved.");
-                // navigate back to student dashboard
-                Stage stage = getStage();
-                if (stage != null) SceneSwitcher.switchTo(stage, "/fxml/student_dashboard.fxml", "Student Dashboard");
-            } else {
-                lblMessage.setText("Failed to save registration. Check logs.");
-            }
-
+            // background create
+            runBackgroundSave(() -> studentDAO.createStudentForUser(user.getUserId(), s),
+                    "Registration saved.", "Failed to save registration. Check logs.");
         } else {
-            // update existing
+            // background update
             currentProfile.setFullName(fullName);
             currentProfile.setEmail(email);
-            currentProfile.setDepartment(safeTrim(txtDepartment.getText()));
-            currentProfile.setPhone(safeTrim(txtPhone.getText()));
-            currentProfile.setAddress(safeTrim(txtAddress.getText()));
-            currentProfile.setYear(year);
+            currentProfile.setDepartment(s.getDepartment());
+            currentProfile.setPhone(s.getPhone());
+            currentProfile.setAddress(s.getAddress());
+            currentProfile.setYear(s.getYear());
 
-            boolean ok = studentDAO.updateStudentProfile(currentProfile);
-            if (ok) {
-                lblMessage.setStyle("-fx-text-fill: green;");
-                lblMessage.setText("Profile updated.");
-                Stage stage = getStage();
-                if (stage != null) SceneSwitcher.switchTo(stage, "/fxml/student_dashboard.fxml", "Student Dashboard");
-            } else {
-                lblMessage.setText("Failed to update profile. Check logs.");
-            }
+            runBackgroundSave(() -> studentDAO.updateStudentProfile(currentProfile),
+                    "Profile updated.", "Failed to update profile. Check logs.");
         }
     }
+
+    // Background save runner: executes supplier in background and updates UI
+    private void runBackgroundSave(DBTask task, String successMsg, String failureMsg) {
+        // disable UI
+        if (btnSave != null) btnSave.setDisable(true);
+        if (progressSave != null) { progressSave.setVisible(true); progressSave.setManaged(true); }
+
+        Task<Boolean> background = new Task<>() {
+            @Override
+            protected Boolean call() {
+                try {
+                    return task.run();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    return false;
+                }
+            }
+        };
+
+        background.setOnSucceeded(evt -> {
+            boolean ok = background.getValue();
+            if (ok) {
+                lblMessage.setStyle("-fx-text-fill: green;");
+                lblMessage.setText(successMsg);
+                // navigate back after a tiny delay to let user see message (optional)
+                Platform.runLater(() -> {
+                    currentProfile = null;
+                    Stage stage = getStage();
+                    if (stage != null) SceneSwitcher.switchTo(stage, "/fxml/student_dashboard.fxml", "Student Dashboard");
+                });
+            } else {
+                lblMessage.setStyle("-fx-text-fill: red;");
+                lblMessage.setText(failureMsg);
+            }
+            // re-enable UI
+            if (btnSave != null) btnSave.setDisable(false);
+            if (progressSave != null) { progressSave.setVisible(false); progressSave.setManaged(false); }
+        });
+
+        background.setOnFailed(evt -> {
+            lblMessage.setStyle("-fx-text-fill: red;");
+            lblMessage.setText("Unexpected error. See logs.");
+            if (btnSave != null) btnSave.setDisable(false);
+            if (progressSave != null) { progressSave.setVisible(false); progressSave.setManaged(false); }
+        });
+
+        new Thread(background).start();
+    }
+
+    // Functional interface to pass DAO operations
+    @FunctionalInterface
+    private interface DBTask { boolean run() throws Exception; }
 
     @FXML
     private void handleCancel() {

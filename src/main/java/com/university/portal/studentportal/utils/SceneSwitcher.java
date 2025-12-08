@@ -7,14 +7,18 @@ import javafx.stage.Stage;
 
 public class SceneSwitcher {
 
-    /**
-     * Switches the given stage to the FXML located at resourcePath.
-     * resourcePath is classpath-based, e.g. "/fxml/admin_dashboard.fxml"
-     */
-    public static void switchTo(Stage stage, String resourcePath, String title) {
+    private static final String STYLESHEET = "/css/styles.css";
+
+    public static void switchTo(Stage stage, String fxmlPath, String title) {
         try {
-            Parent root = FXMLLoader.load(SceneSwitcher.class.getResource(resourcePath));
+            Parent root = FXMLLoader.load(SceneSwitcher.class.getResource(fxmlPath));
             Scene scene = new Scene(root);
+            // attach stylesheet if available
+            try {
+                scene.getStylesheets().add(SceneSwitcher.class.getResource(STYLESHEET).toExternalForm());
+            } catch (Exception ignored) {
+                // ignore missing stylesheet
+            }
             stage.setScene(scene);
             stage.setTitle(title);
             stage.show();
